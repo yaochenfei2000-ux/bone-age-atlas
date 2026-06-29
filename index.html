@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=yes,maximum-scale=3.0">
+<meta name="theme-color" content="#1a56db">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<title>骨龄标准图谱查阅</title>
+<style>
+:root {
+  --primary: #1a56db;
+  --primary-light: #e8effd;
+  --primary-dark: #1347b2;
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --text: #1f2a37;
+  --text-secondary: #6b7280;
+  --border: #e5e7eb;
+  --danger: #dc2626;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(0,0,0,.08);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh;min-height:100dvh;
+  -webkit-tap-highlight-color:transparent;
+}
+.app{max-width:480px;margin:0 auto;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+
+/* Header */
+header{
+  background:linear-gradient(135deg,#1a56db,#1e40af);color:#fff;padding:16px 16px 0;
+  position:sticky;top:0;z-index:10;box-shadow:0 2px 8px rgba(0,0,0,.12);
+}
+header h1{font-size:18px;font-weight:600;text-align:center;margin-bottom:12px}
+.tabs{display:flex;gap:0}
+.tab{
+  flex:1;padding:10px 0;background:none;border:none;color:rgba(255,255,255,.65);
+  font-size:15px;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;
+  font-family:inherit;
+}
+.tab.active{color:#fff;border-bottom-color:#fff;font-weight:600}
+
+/* Main */
+main{flex:1;padding:12px}
+.view{display:none;flex-direction:column;gap:12px}
+.view.active{display:flex}
+
+/* Controls */
+.controls{display:flex;flex-direction:column;gap:10px}
+.gender-selector{display:flex;gap:8px}
+.gender-btn{
+  flex:1;padding:12px;border:2px solid var(--border);border-radius:var(--radius);
+  background:var(--surface);font-size:16px;cursor:pointer;text-align:center;
+  transition:all .2s;font-family:inherit;font-weight:500;
+}
+.gender-btn.active.male{border-color:#1a56db;background:#e8effd;color:#1a56db}
+.gender-btn.active.female{border-color:#db2777;background:#fce7f3;color:#db2777}
+
+.age-selector{position:relative}
+.age-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.age-btn{
+  width:36px;height:36px;border:1.5px solid var(--border);border-radius:8px;
+  background:var(--surface);font-size:13px;cursor:pointer;display:flex;
+  align-items:center;justify-content:center;transition:all .15s;font-family:inherit;
+  font-weight:500;color:var(--text);
+}
+.age-btn.active{background:var(--primary);color:#fff;border-color:var(--primary);transform:scale(1.1)}
+
+/* Image area */
+.image-container{
+  background:var(--surface);border-radius:var(--radius);overflow:hidden;
+  box-shadow:var(--shadow);min-height:200px;display:flex;align-items:center;
+  justify-content:center;position:relative;
+}
+.image-placeholder{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:48px 24px;gap:12px;color:var(--text-secondary);
+}
+.image-placeholder .icon{font-size:48px;opacity:.4}
+.image-placeholder p{font-size:14px;text-align:center}
+#atlas-image{
+  width:100%;height:auto;display:block;cursor:zoom-in;object-fit:contain;
+  max-height:70vh;
+}
+#atlas-image.zoomed{cursor:zoom-out;transform-origin:center center}
+
+.image-info{
+  text-align:center;font-size:14px;color:var(--text-secondary);
+  padding:4px 0;font-weight:500;
+}
+
+/* Image grid for manage view */
+.image-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:8px;
+}
+.image-card{
+  background:var(--surface);border-radius:8px;overflow:hidden;
+  box-shadow:var(--shadow);position:relative;aspect-ratio:1;
+}
+.image-card img{width:100%;height:100%;object-fit:cover}
+.image-card .label{
+  position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.6);
+  color:#fff;font-size:11px;padding:3px 6px;text-align:center;
+}
+.image-card .delete{
+  position:absolute;top:4px;right:4px;width:24px;height:24px;
+  border-radius:50%;background:rgba(220,38,38,.85);color:#fff;border:none;
+  font-size:16px;cursor:pointer;display:flex;align-items:center;
+  justify-content:center;line-height:1;opacity:0;transition:opacity .2s;
+}
+.image-card:hover .delete,.image-card:active .delete{opacity:1}
+
+/* Upload area */
+.upload-area{
+  background:var(--surface);border-radius:var(--radius);padding:24px;
+  text-align:center;box-shadow:var(--shadow);
+}
+.upload-btn{
+  padding:12px 32px;background:var(--primary);color:#fff;border:none;
+  border-radius:8px;font-size:15px;cursor:pointer;font-family:inherit;
+  font-weight:500;transition:background .2s;
+}
+.upload-btn:active{background:var(--primary-dark)}
+.upload-hint{font-size:12px;color:var(--text-secondary);margin-top:8px}
+
+/* Empty state */
+.empty-state{grid-column:1/-1;text-align:center;padding:40px 20px;color:var(--text-secondary)}
+.empty-state .icon{font-size:40px;margin-bottom:8px}
+
+/* Modal */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;
+  display:flex;align-items:flex-end;justify-content:center;
+}
+.modal{
+  background:var(--surface);border-radius:16px 16px 0 0;width:100%;
+  max-width:480px;padding:20px;animation:slideUp .25s ease;
+}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.modal h3{font-size:16px;margin-bottom:16px;text-align:center}
+.modal .preview{text-align:center;margin-bottom:12px}
+.modal .preview img{max-width:200px;max-height:200px;border-radius:8px;border:1px solid var(--border)}
+.form-row{display:flex;gap:12px;margin-bottom:16px}
+.form-group{flex:1}
+.form-group label{display:block;font-size:13px;color:var(--text-secondary);margin-bottom:4px}
+.form-group select{
+  width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;
+  font-size:15px;background:var(--bg);font-family:inherit;cursor:pointer;
+}
+.modal-actions{display:flex;gap:10px;margin-top:16px}
+.modal-actions button{flex:1;padding:12px;border:none;border-radius:8px;font-size:15px;
+  cursor:pointer;font-family:inherit;font-weight:500}
+.modal-actions .btn-cancel{background:var(--bg);color:var(--text)}
+.modal-actions .btn-confirm{background:var(--primary);color:#fff}
+.modal-actions .btn-confirm:disabled{opacity:.5;cursor:default}
+
+/* Zoom overlay */
+.zoom-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:200;
+  display:flex;align-items:center;justify-content:center;cursor:zoom-out;
+}
+.zoom-overlay img{max-width:95vw;max-height:95vh;object-fit:contain}
+.zoom-close{position:absolute;top:16px;right:16px;color:#fff;font-size:28px;
+  background:none;border:none;cursor:pointer;width:44px;height:44px}
+
+/* Toast */
+.toast{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:300;
+  background:#1f2a37;color:#fff;padding:10px 20px;border-radius:20px;
+  font-size:14px;animation:fadeUp .3s ease;pointer-events:none;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+
+/* Swipe hint */
+.swipe-hint{text-align:center;font-size:11px;color:var(--text-secondary);margin-top:-4px}
+
+/* Age jump buttons */
+.age-controls{display:flex;align-items:center;gap:8px;justify-content:center;margin-bottom:4px}
+.age-nav-btn{width:32px;height:32px;border:none;background:var(--surface);border-radius:50%;
+  box-shadow:var(--shadow);font-size:16px;cursor:pointer;display:flex;align-items:center;
+  justify-content:center;transition:background .2s}
+.age-nav-btn:active{background:var(--primary-light)}
+.btn-secondary{padding:10px 16px;border:1.5px solid var(--border);border-radius:8px;
+  background:var(--surface);color:var(--text);font-size:13px;cursor:pointer;
+  font-family:inherit;transition:all .15s}
+.btn-secondary:active{background:var(--bg)}
+.age-display{font-size:20px;font-weight:700;min-width:48px;text-align:center;color:var(--primary);
+  user-select:none}
+.age-display span{font-size:14px;font-weight:400;color:var(--text-secondary)}
+
+@media (min-width:480px){
+  .age-btn{width:40px;height:40px;font-size:14px}
+  .age-row{gap:8px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <h1>骨龄标准图谱查阅</h1>
+  <div class="tabs">
+    <button class="tab active" data-tab="atlas">查阅图谱</button>
+    <button class="tab" data-tab="manage">管理图片</button>
+  </div>
+</header>
+
+<main>
+  <section id="atlas-view" class="view active">
+    <div class="controls">
+      <div class="gender-selector">
+        <button class="gender-btn active male" data-gender="male">♂ 男</button>
+        <button class="gender-btn" data-gender="female">♀ 女</button>
+      </div>
+      <div class="age-selector">
+        <div class="age-controls">
+          <button class="age-nav-btn" id="age-prev" title="上一岁">◀</button>
+          <div class="age-display"><span>年龄</span> <span id="age-value">1</span><span>岁</span></div>
+          <button class="age-nav-btn" id="age-next" title="下一岁">▶</button>
+        </div>
+        <div class="age-row" id="age-row"></div>
+      </div>
+    </div>
+
+    <div class="image-container" id="image-container">
+      <div class="image-placeholder" id="image-placeholder">
+        <div class="icon">🩻</div>
+        <p>选择年龄和性别查看对应图谱<br>或切换到"管理图片"上传图谱</p>
+      </div>
+      <img id="atlas-image" style="display:none" alt="骨龄图谱">
+    </div>
+
+    <div class="image-info" id="image-info"></div>
+    <div class="swipe-hint">提示：点击图片可放大查看</div>
+  </section>
+
+  <section id="manage-view" class="view">
+    <div class="upload-area">
+      <input type="file" id="image-input" accept="image/*" multiple hidden>
+      <button class="upload-btn" id="trigger-upload">＋ 上传图谱图片</button>
+      <div class="upload-hint">支持JPG/PNG，上传时选择年龄和性别</div>
+      <div style="display:flex;gap:12px;margin-top:16px;justify-content:center">
+        <button class="btn-secondary" id="export-data">📥 导出备份</button>
+        <input type="file" id="import-input" accept=".json" hidden>
+        <button class="btn-secondary" id="import-data">📤 导入备份</button>
+      </div>
+    </div>
+    <div class="image-grid" id="image-grid">
+      <div class="empty-state">
+        <div class="icon">📁</div>
+        <p style="font-size:14px">暂无图片</p>
+        <p style="font-size:12px">点击上方按钮上传骨龄图谱</p>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+
+<!-- Upload Modal -->
+<div id="upload-modal" class="modal-overlay" style="display:none">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h3>添加图谱</h3>
+    <div class="preview" id="upload-preview"></div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>性别</label>
+        <select id="upload-gender">
+          <option value="male">男</option>
+          <option value="female">女</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>年龄</label>
+        <select id="upload-age"></select>
+      </div>
+    </div>
+    <div style="font-size:12px;color:var(--text-secondary);text-align:center;margin-bottom:4px">
+      从微信小程序截图后，在这里上传并标注对应年龄性别
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="cancel-upload">取消</button>
+      <button class="btn-confirm" id="confirm-upload" disabled>确认添加</button>
+    </div>
+  </div>
+</div>
+
+<!-- Zoom viewer -->
+<div id="zoom-overlay" class="zoom-overlay" style="display:none">
+  <button class="zoom-close" id="zoom-close">✕</button>
+  <img id="zoom-image" src="" alt="放大查看">
+</div>
+
+<script>
+/* ==================== Bone Age Atlas App ==================== */
+(function(){
+'use strict';
+
+/* ---------- State ---------- */
+let currentGender = 'male';
+let currentAge = 1;
+let pendingFiles = [];
+
+/* ---------- DOM refs ---------- */
+const $ = id => document.getElementById(id);
+const $$ = (sel, p) => (p||document).querySelectorAll(sel);
+
+/* ---------- IndexedDB ---------- */
+const DB_NAME = 'BoneAgeAtlas';
+const DB_VERSION = 1;
+const STORE_NAME = 'images';
+
+function openDB(){
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if(!db.objectStoreNames.contains(STORE_NAME)){
+        const store = db.createObjectStore(STORE_NAME, {keyPath:'id',autoIncrement:true});
+        store.createIndex('gender_age','gender_age',{unique:false});
+      }
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+function dbAdd(db,{gender,age,dataUrl}){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(STORE_NAME,'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    const record = {gender, age:parseInt(age), dataUrl, gender_age:`${gender}_${age}`,createdAt:Date.now()};
+    const req = store.add(record);
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+function dbGetByAgeGender(db,gender,age){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(STORE_NAME,'readonly');
+    const store = tx.objectStore(STORE_NAME);
+    const idx = store.index('gender_age');
+    const req = idx.getAll(`${gender}_${age}`);
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+function dbGetAll(db){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(STORE_NAME,'readonly');
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.getAll();
+    req.onsuccess = e => resolve(e.target.result || []);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+function dbDelete(db,id){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(STORE_NAME,'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+/* ---------- Toast ---------- */
+function showToast(msg){
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(()=>{el.remove()},2000);
+}
+
+/* ---------- Age row ---------- */
+function buildAgeRow(){
+  const row = $('age-row');
+  row.innerHTML = '';
+  for(let i=1;i<=18;i++){
+    const btn = document.createElement('button');
+    btn.className = 'age-btn' + (i===currentAge?' active':'');
+    btn.textContent = i;
+    btn.addEventListener('click',() => selectAge(i));
+    row.appendChild(btn);
+  }
+  // upload age selector
+  const sel = $('upload-age');
+  sel.innerHTML = '';
+  for(let i=1;i<=18;i++){
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = i + ' 岁';
+    sel.appendChild(opt);
+  }
+}
+
+function selectAge(age){
+  currentAge = age;
+  $('age-value').textContent = age;
+  $$('.age-btn').forEach(b => b.classList.toggle('active',parseInt(b.textContent)===age));
+  loadAtlasImage();
+}
+
+function updateAgeSelectorDisplay(){
+  $('age-value').textContent = currentAge;
+  $$('.age-btn').forEach(b => b.classList.toggle('active',parseInt(b.textContent)===currentAge));
+}
+
+/* ---------- Gender ---------- */
+$$('.gender-btn').forEach(btn => {
+  btn.addEventListener('click', function(){
+    currentGender = this.dataset.gender;
+    $$('.gender-btn').forEach(b => {
+      b.classList.remove('active','male','female');
+    });
+    this.classList.add('active',currentGender);
+    loadAtlasImage();
+  });
+});
+
+/* ---------- Atlas Image Loading ---------- */
+async function loadAtlasImage(){
+  const img = $('atlas-image');
+  const placeholder = $('image-placeholder');
+  const info = $('image-info');
+  const container = $('image-container');
+
+  placeholder.style.display = 'flex';
+  img.style.display = 'none';
+  info.textContent = '';
+
+  const genderLabel = currentGender === 'male' ? '男' : '女';
+  info.textContent = `${genderLabel} · ${currentAge} 岁`;
+
+  // Try local pre-loaded image first (with cache-busting)
+  const localPath = `atlas/${currentGender}/${currentAge}.jpg?v=${Date.now()}`;
+  img.onload = function(){
+    img.style.display = 'block';
+    placeholder.style.display = 'none';
+    img.onload = null;
+    img.onerror = null;
+  };
+  img.onerror = function(){
+    img.onerror = null;
+    img.onload = null;
+    // Fallback to IndexedDB
+    loadFromDB();
+  };
+  img.src = localPath;
+
+  async function loadFromDB(){
+    try{
+      const db = await openDB();
+      const results = await dbGetByAgeGender(db,currentGender,currentAge);
+      db.close();
+      if(results && results.length > 0){
+        const record = results[results.length-1];
+        img.src = record.dataUrl;
+        img.style.display = 'block';
+        placeholder.style.display = 'none';
+      }
+    }catch(e){
+      console.error('Failed to load atlas image:', e);
+    }
+  }
+}
+
+/* ---------- Zoom ---------- */
+$('atlas-image').addEventListener('click', function(){
+  if(this.style.display === 'none' || !this.src) return;
+  $('zoom-image').src = this.src;
+  $('zoom-overlay').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+});
+$('zoom-overlay').addEventListener('click', function(e){
+  if(e.target === this || e.target === $('zoom-close')){
+    this.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+});
+$('zoom-close').addEventListener('click', function(e){
+  e.stopPropagation();
+  $('zoom-overlay').style.display = 'none';
+  document.body.style.overflow = '';
+});
+
+/* ---------- Age nav buttons ---------- */
+$('age-prev').addEventListener('click', ()=>{
+  if(currentAge > 1){ currentAge = parseInt(currentAge)-1; selectAge(currentAge); }
+});
+$('age-next').addEventListener('click', ()=>{
+  if(currentAge < 18){ currentAge = parseInt(currentAge)+1; selectAge(currentAge); }
+});
+
+/* ---------- Tabs ---------- */
+$$('.tab').forEach(tab => {
+  tab.addEventListener('click', function(){
+    $$('.tab').forEach(t => t.classList.remove('active'));
+    this.classList.add('active');
+    $$('.view').forEach(v => v.classList.remove('active'));
+    const viewId = this.dataset.tab === 'atlas' ? 'atlas-view' : 'manage-view';
+    $(viewId).classList.add('active');
+    if(this.dataset.tab === 'manage'){
+      refreshGrid();
+    }
+  });
+});
+
+/* ---------- Image Management ---------- */
+$('trigger-upload').addEventListener('click', ()=>{
+  $('image-input').click();
+});
+$('image-input').addEventListener('change', handleFiles);
+
+function handleFiles(e){
+  pendingFiles = Array.from(e.target.files);
+  if(pendingFiles.length === 0) return;
+
+  const file = pendingFiles[0];
+  const reader = new FileReader();
+  reader.onload = ev => {
+    $('upload-preview').innerHTML = `<img src="${ev.target.result}" alt="预览">`;
+    $('upload-modal').style.display = 'flex';
+    $('confirm-upload').disabled = false;
+    document.body.style.overflow = 'hidden';
+  };
+  reader.readAsDataURL(file);
+}
+
+async function processUploads(){
+  if(pendingFiles.length === 0) return;
+
+  const gender = $('upload-gender').value;
+  const age = parseInt($('upload-age').value);
+
+  try{
+    const db = await openDB();
+    for(const file of pendingFiles){
+      const dataUrl = await new Promise((resolve,reject)=>{
+        const reader = new FileReader();
+        reader.onload = e => resolve(e.target.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      await dbAdd(db,{gender,age,dataUrl});
+    }
+    db.close();
+    showToast(`已添加 ${pendingFiles.length} 张图片`);
+    closeUploadModal();
+    refreshGrid();
+    loadAtlasImage();
+  }catch(e){
+    console.error('Upload failed:', e);
+    showToast('添加失败，请重试');
+  }
+}
+
+function closeUploadModal(){
+  $('upload-modal').style.display = 'none';
+  document.body.style.overflow = '';
+  pendingFiles = [];
+  $('image-input').value = '';
+  $('confirm-upload').disabled = true;
+  $('upload-preview').innerHTML = '';
+}
+
+$('cancel-upload').addEventListener('click', closeUploadModal);
+$('upload-modal').addEventListener('click', function(e){
+  if(e.target === this) closeUploadModal();
+});
+$('confirm-upload').addEventListener('click', processUploads);
+
+async function refreshGrid(){
+  const grid = $('image-grid');
+  try{
+    const db = await openDB();
+    const records = await dbGetAll(db);
+    db.close();
+
+    if(records.length === 0){
+      grid.innerHTML = `<div class="empty-state"><div class="icon">📁</div><p style="font-size:14px">暂无图片</p><p style="font-size:12px">点击上方按钮上传骨龄图谱</p></div>`;
+      return;
+    }
+
+    records.sort((a,b) => {
+      if(a.gender !== b.gender) return a.gender === 'male' ? -1 : 1;
+      return a.age - b.age;
+    });
+
+    grid.innerHTML = records.map(r => {
+      const genderLabel = r.gender === 'male' ? '男' : '女';
+      return `
+        <div class="image-card">
+          <img src="${r.dataUrl}" alt="${genderLabel} ${r.age}岁" loading="lazy">
+          <div class="label">${genderLabel} ${r.age}岁</div>
+          <button class="delete" data-id="${r.id}" title="删除">×</button>
+        </div>
+      `;
+    }).join('');
+
+    grid.querySelectorAll('.delete').forEach(btn => {
+      btn.addEventListener('click', async function(e){
+        e.stopPropagation();
+        e.preventDefault();
+        const id = parseInt(this.dataset.id);
+        if(confirm('确定删除这张图片？')){
+          try{
+            const db = await openDB();
+            await dbDelete(db, id);
+            db.close();
+            refreshGrid();
+            loadAtlasImage();
+            showToast('已删除');
+          }catch(e){
+            showToast('删除失败');
+          }
+        }
+      });
+    });
+  }catch(e){
+    console.error('Refresh grid failed:', e);
+  }
+}
+
+/* ---------- Export / Import ---------- */
+$('export-data').addEventListener('click', async function(){
+  try{
+    const db = await openDB();
+    const records = await dbGetAll(db);
+    db.close();
+    if(records.length === 0){
+      showToast('没有数据可导出');
+      return;
+    }
+    const exportData = records.map(r => ({gender:r.gender,age:r.age,dataUrl:r.dataUrl}));
+    const blob = new Blob([JSON.stringify(exportData)],{type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `骨龄图谱备份_${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`已导出 ${records.length} 张图片`);
+  }catch(e){
+    showToast('导出失败');
+  }
+});
+
+$('import-data').addEventListener('click',()=>{$('import-input').click()});
+$('import-input').addEventListener('change', async function(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  try{
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if(!Array.isArray(data) || data.length===0){
+      showToast('无效的备份文件');
+      return;
+    }
+    const db = await openDB();
+    for(const r of data){
+      if(r.gender && r.age && r.dataUrl && r.dataUrl.startsWith('data:image/')){
+        await dbAdd(db,{gender:r.gender,age:r.age,dataUrl:r.dataUrl});
+      }
+    }
+    db.close();
+    showToast(`已导入 ${data.length} 张图片`);
+    this.value = '';
+    refreshGrid();
+    loadAtlasImage();
+  }catch(e){
+    showToast('导入失败，文件格式不正确');
+    this.value = '';
+  }
+});
+
+/* ---------- Swipe gesture on image ---------- */
+let touchStartX = 0;
+let touchEndX = 0;
+$('image-container').addEventListener('touchstart', function(e){
+  if(e.target === $('atlas-image')){
+    touchStartX = e.changedTouches[0].screenX;
+  }
+});
+$('image-container').addEventListener('touchend', function(e){
+  if(e.target === $('atlas-image')){
+    touchEndX = e.changedTouches[0].screenX;
+    const diff = touchEndX - touchStartX;
+    if(Math.abs(diff) > 60){
+      if(diff > 0 && currentAge > 1){
+        currentAge = parseInt(currentAge)-1;
+        selectAge(currentAge);
+      }else if(diff < 0 && currentAge < 18){
+        currentAge = parseInt(currentAge)+1;
+        selectAge(currentAge);
+      }
+    }
+  }
+});
+
+/* ---------- Keyboard ---------- */
+document.addEventListener('keydown', function(e){
+  if(e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if($('upload-modal').style.display === 'flex') return;
+
+  if(e.key === 'ArrowLeft' && currentAge > 1){
+    currentAge = parseInt(currentAge)-1;
+    selectAge(currentAge);
+  }else if(e.key === 'ArrowRight' && currentAge < 18){
+    currentAge = parseInt(currentAge)+1;
+    selectAge(currentAge);
+  }else if(e.key === 'm' || e.key === 'M'){
+    currentGender = 'male';
+    $$('.gender-btn').forEach(b=>{b.classList.remove('active','male','female')});
+    document.querySelector('.gender-btn[data-gender="male"]').classList.add('active','male');
+    loadAtlasImage();
+  }else if(e.key === 'f' || e.key === 'F'){
+    currentGender = 'female';
+    $$('.gender-btn').forEach(b=>{b.classList.remove('active','male','female')});
+    document.querySelector('.gender-btn[data-gender="female"]').classList.add('active','female');
+    loadAtlasImage();
+  }
+});
+
+/* ---------- Init ---------- */
+function init(){
+  buildAgeRow();
+  updateAgeSelectorDisplay();
+  loadAtlasImage();
+}
+
+init();
+
+})();
+</script>
+</body>
+</html>
